@@ -17,13 +17,53 @@
   <ul id="tables" aria-label="Tabelle disponibili"></ul>
   <h2>Valore collegato</h2>
   <div id="linked-value" role="status">Seleziona una riga nel widget collegato tramite Select By.</div>
+  <h2>Modifica nick</h2>
+  <form id="nick-form">
+    <label for="nick">Nick</label>
+    <input id="nick" name="nick" type="text" disabled>
+    <button id="save-nick" type="submit" disabled>Salva</button>
+  </form>
+  <p id="save-status" role="status">Seleziona una riga della tabella person.</p>
   <script>
     const status = document.getElementById('status');
     const tables = document.getElementById('tables');
     const refresh = document.getElementById('refresh');
     const linkedValue = document.getElementById('linked-value');
+    const nickInput = document.getElementById('nick');
+    const saveButton = document.getElementById('save-nick');
+    const saveStatus = document.getElementById('save-status');
+    let selectedId = null;
+    let selectionVersion = 0;
+    let canWrite = false;
+    let saving = false;
     let hasAccess = false;
     let requestId = 0;
+
+    function updateForm() {
+      nickInput.disabled = saveButton.disabled = !canWrite || selectedId === null || saving;
+    }
+
+    document.getElementById('nick-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!canWrite || selectedId === null || saving) return;
+      const id = selectedId;
+      const nick = nickInput.value;
+      const version = selectionVersion;
+      saving = true;
+      updateForm();
+      saveStatus.textContent = 'Salvataggio…';
+      try {
+        await grist.getTable('person').update({ id, fields: { nick } });
+        if (version === selectionVersion && canWrite) saveStatus.textContent = 'Nick salvato.';
+      } catch (error) {
+        if (version === selectionVersion && canWrite) {
+          saveStatus.textContent = `Salvataggio non riuscito: ${error.message || error}`;
+        }
+      } finally {
+        saving = false;
+        updateForm();
+      }
+    });
 
     async function loadTables() {
       const currentRequest = ++requestId;
@@ -56,24 +96,59 @@
     } else if (window.self === window.top) {
       status.textContent = 'Apri questa pagina come widget personalizzato in Grist per vedere le tabelle del documento.';
     } else {
-      grist.onRecord((record) => {
+      grist.onRecord(async (record) => {
+        const version = ++selectionVersion;
+        selectedId = null;
+        nickInput.value = '';
+        updateForm();
         linkedValue.textContent = record
           ? JSON.stringify(record, null, 2)
           : 'Nessuna riga selezionata.';
+        saveStatus.textContent = 'Seleziona una riga della tabella person.';
+        if (!record || !Number.isInteger(record.id) || record.id <= 0) return;
+        try {
+          const tableId = await grist.getTable().getTableId();
+          if (version !== selectionVersion) return;
+          if (tableId !== 'person') {
+            saveStatus.textContent = 'Associa questo widget alla tabella person.';
+            return;
+          }
+          if (!Object.prototype.hasOwnProperty.call(record, 'nick')) {
+            saveStatus.textContent = 'La colonna nick non è disponibile nella riga collegata.';
+            return;
+          }
+          selectedId = record.id;
+          nickInput.value = record.nick ?? '';
+          saveStatus.textContent = canWrite
+            ? `Modifica il nick della riga ${record.id} e premi Salva.`
+            : 'Per salvare, concedi Full access al widget.';
+          updateForm();
+        } catch (error) {
+          if (version === selectionVersion) {
+            saveStatus.textContent = `Impossibile leggere la riga: ${error.message || error}`;
+          }
+        }
       });
       grist.onOptions((_options, interaction) => {
         hasAccess = ['read table', 'full'].includes(interaction.accessLevel);
+        canWrite = interaction.accessLevel === 'full';
+        updateForm();
+        if (!canWrite) saveStatus.textContent = 'Per salvare, concedi Full access al widget.';
         if (hasAccess) {
           loadTables();
         } else {
           ++requestId;
+          ++selectionVersion;
+          selectedId = null;
+          nickInput.value = '';
+          updateForm();
           tables.replaceChildren();
           linkedValue.textContent = 'Accesso ai dati non consentito.';
           refresh.disabled = true;
           status.textContent = 'Consenti l’accesso in lettura alla tabella nelle impostazioni del widget.';
         }
       });
-      grist.ready({ requiredAccess: 'read table' });
+      grist.ready({ requiredAccess: 'full' });
     }
   </script>
 </body>
