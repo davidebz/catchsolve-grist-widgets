@@ -12,6 +12,7 @@
     button { padding: 8px 14px; cursor: pointer; }
     #status { color: #536171; }
     li { padding: 6px 0; overflow-wrap: anywhere; }
+    #linked-value { padding: 16px; background: #f3f5f7; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; }
   </style>
 </head>
 <body>
@@ -21,10 +22,13 @@
   </header>
   <p id="status" role="status">In attesa della connessione a Grist…</p>
   <ul id="tables" aria-label="Tabelle disponibili"></ul>
+  <h2>Valore collegato</h2>
+  <div id="linked-value" role="status">Seleziona una riga nel widget collegato tramite Select By.</div>
   <script>
     const status = document.getElementById('status');
     const tables = document.getElementById('tables');
     const refresh = document.getElementById('refresh');
+    const linkedValue = document.getElementById('linked-value');
     let hasAccess = false;
     let requestId = 0;
 
@@ -59,6 +63,11 @@
     } else if (window.self === window.top) {
       status.textContent = 'Apri questa pagina come widget personalizzato in Grist per vedere le tabelle del documento.';
     } else {
+      grist.onRecord((record) => {
+        linkedValue.textContent = record
+          ? JSON.stringify(record, null, 2)
+          : 'Nessuna riga selezionata.';
+      });
       grist.onOptions((_options, interaction) => {
         hasAccess = ['read table', 'full'].includes(interaction.accessLevel);
         if (hasAccess) {
@@ -66,6 +75,7 @@
         } else {
           ++requestId;
           tables.replaceChildren();
+          linkedValue.textContent = 'Accesso ai dati non consentito.';
           refresh.disabled = true;
           status.textContent = 'Consenti l’accesso in lettura alla tabella nelle impostazioni del widget.';
         }
