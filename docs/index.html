@@ -1,1 +1,77 @@
-ciao!
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tabelle Grist</title>
+  <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+  <style>
+    body { margin: 24px; font: 16px/1.5 system-ui, sans-serif; color: #202734; }
+    header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 24px; }
+    button { padding: 8px 14px; cursor: pointer; }
+    #status { color: #536171; }
+    li { padding: 6px 0; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Tabelle Grist</h1>
+    <button id="refresh" type="button" disabled>Aggiorna</button>
+  </header>
+  <p id="status" role="status">In attesa della connessione a Grist…</p>
+  <ul id="tables" aria-label="Tabelle disponibili"></ul>
+  <script>
+    const status = document.getElementById('status');
+    const tables = document.getElementById('tables');
+    const refresh = document.getElementById('refresh');
+    let hasAccess = false;
+    let requestId = 0;
+
+    async function loadTables() {
+      const currentRequest = ++requestId;
+      refresh.disabled = true;
+      tables.replaceChildren();
+      status.textContent = 'Caricamento delle tabelle…';
+      try {
+        const tableIds = await grist.docApi.listTables();
+        if (currentRequest !== requestId) return;
+        for (const tableId of tableIds) {
+          const item = document.createElement('li');
+          item.textContent = tableId;
+          tables.appendChild(item);
+        }
+        status.textContent = tableIds.length
+          ? `Tabelle disponibili: ${tableIds.length}`
+          : 'Nessuna tabella disponibile.';
+      } catch (error) {
+        if (currentRequest !== requestId) return;
+        status.textContent = `Impossibile caricare le tabelle: ${error.message || error}`;
+      } finally {
+        if (currentRequest === requestId) refresh.disabled = !hasAccess;
+      }
+    }
+
+    refresh.addEventListener('click', loadTables);
+
+    if (!window.grist) {
+      status.textContent = 'Impossibile caricare la libreria Grist. Ricarica la pagina.';
+    } else if (window.self === window.top) {
+      status.textContent = 'Apri questa pagina come widget personalizzato in Grist per vedere le tabelle del documento.';
+    } else {
+      grist.onOptions((_options, interaction) => {
+        hasAccess = ['read table', 'full'].includes(interaction.access_level);
+        if (hasAccess) {
+          loadTables();
+        } else {
+          ++requestId;
+          tables.replaceChildren();
+          refresh.disabled = true;
+          status.textContent = 'Consenti l’accesso in lettura alla tabella nelle impostazioni del widget.';
+        }
+      });
+      grist.ready({ requiredAccess: 'read table' });
+    }
+  </script>
+</body>
+</html>
