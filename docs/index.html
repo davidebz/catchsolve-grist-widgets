@@ -60,7 +60,7 @@
       status.textContent = 'Apri questa pagina come widget personalizzato in Grist per vedere le tabelle del documento.';
     } else {
       grist.onOptions((_options, interaction) => {
-        hasAccess = ['read table', 'full'].includes(interaction.access_level);
+        hasAccess = ['read table', 'full'].includes(interaction.accessLevel);
         if (hasAccess) {
           loadTables();
         } else {
