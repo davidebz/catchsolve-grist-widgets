@@ -106,26 +106,27 @@
           : 'Nessuna riga selezionata.';
         saveStatus.textContent = 'Seleziona una riga della tabella person.';
         if (!record || !Number.isInteger(record.id) || record.id <= 0) return;
+        if (!Object.prototype.hasOwnProperty.call(record, 'nick')) {
+          saveStatus.textContent = 'La colonna nick non è disponibile nella riga collegata.';
+          return;
+        }
+        nickInput.value = record.nick ?? '';
+        saveStatus.textContent = 'Verifica della tabella collegata…';
         try {
           const tableId = await grist.getTable().getTableId();
           if (version !== selectionVersion) return;
           if (tableId !== 'person') {
-            saveStatus.textContent = 'Associa questo widget alla tabella person.';
-            return;
-          }
-          if (!Object.prototype.hasOwnProperty.call(record, 'nick')) {
-            saveStatus.textContent = 'La colonna nick non è disponibile nella riga collegata.';
+            saveStatus.textContent = `La tabella collegata ha ID "${tableId}"; per salvare è richiesta "person".`;
             return;
           }
           selectedId = record.id;
-          nickInput.value = record.nick ?? '';
           saveStatus.textContent = canWrite
             ? `Modifica il nick della riga ${record.id} e premi Salva.`
             : 'Per salvare, concedi Full access al widget.';
           updateForm();
         } catch (error) {
           if (version === selectionVersion) {
-            saveStatus.textContent = `Impossibile leggere la riga: ${error.message || error}`;
+            saveStatus.textContent = `Nick letto, ma impossibile verificare la tabella per il salvataggio: ${error.message || error}`;
           }
         }
       });
