@@ -23,7 +23,7 @@
     <input id="nick" name="nick" type="text" disabled>
     <button id="save-nick" type="submit" disabled>Salva</button>
   </form>
-  <p id="save-status" role="status">Seleziona una riga della tabella person.</p>
+  <p id="save-status" role="status">Seleziona una riga della tabella Person.</p>
   <script>
     const status = document.getElementById('status');
     const tables = document.getElementById('tables');
@@ -53,7 +53,7 @@
       updateForm();
       saveStatus.textContent = 'Salvataggio…';
       try {
-        await grist.getTable('person').update({ id, fields: { nick } });
+        await grist.getTable('Person').update({ id, fields: { nick } });
         if (version === selectionVersion && canWrite) saveStatus.textContent = 'Nick salvato.';
       } catch (error) {
         if (version === selectionVersion && canWrite) {
@@ -104,7 +104,7 @@
         linkedValue.textContent = record
           ? JSON.stringify(record, null, 2)
           : 'Nessuna riga selezionata.';
-        saveStatus.textContent = 'Seleziona una riga della tabella person.';
+        saveStatus.textContent = 'Seleziona una riga della tabella Person.';
         if (!record || !Number.isInteger(record.id) || record.id <= 0) return;
         if (!Object.prototype.hasOwnProperty.call(record, 'nick')) {
           saveStatus.textContent = 'La colonna nick non è disponibile nella riga collegata.';
@@ -115,8 +115,8 @@
         try {
           const tableId = await grist.getTable().getTableId();
           if (version !== selectionVersion) return;
-          if (tableId !== 'person') {
-            saveStatus.textContent = `La tabella collegata ha ID "${tableId}"; per salvare è richiesta "person".`;
+          if (tableId !== 'Person') {
+            saveStatus.textContent = `La tabella collegata ha ID "${tableId}"; per salvare è richiesta "Person".`;
             return;
           }
           selectedId = record.id;
